@@ -1,97 +1,93 @@
-# Germline Variant Calling – ABL1 Gene Analysis
+# RNA-seq Germline Variant Calling: ABL1 Gene Analysis
 
-## Overview
-This project implements a complete germline variant calling pipeline using RNA-Seq data. The workflow processes raw sequencing data through quality control, alignment, variant calling, filtering, and functional annotation. The final analysis focuses on identifying and interpreting variants in the ABL1 gene, which is clinically relevant in multiple genetic and cancer-related contexts.
+End-to-end germline variant calling from RNA-seq data, with annotation and extraction of variants in the **ABL1** gene. The repository contains the analysis workflow and a Nextflow (DSL2) implementation of the core variant-calling steps.
 
 ## Objectives
-- Perform germline variant calling using RNA-Seq data
-- Identify inherited variants present in the sample
-- Extract and analyze variants in the ABL1 gene
-- Annotate variants to assess potential biological impact
+- Call germline variants from RNA-seq data using GATK best practices
+- Annotate variants to assess predicted functional impact
+- Extract and interpret variants in the ABL1 gene
 
 ## Dataset
 - Source: NCBI SRA
-- Sample type: Single sample analysis (no tumor-normal comparison)
-- Data format: FASTQ → BAM → VCF
+- Single-sample analysis (no tumour-normal comparison)
+- Data flow: FASTQ → BAM → VCF
 
-## Tools and Environment
+## Tools
+| Step | Tool |
+|---|---|
+| Quality control | FastQC, MultiQC |
+| Trimming | Trim Galore / fastp |
+| Alignment | STAR / HISAT2 |
+| BAM processing | SAMtools, Picard / GATK |
+| Variant calling | GATK HaplotypeCaller |
+| Annotation | SnpEff, SnpSift |
 
-### Bioinformatics Tools
-- FastQC, MultiQC – Quality control
-- Trim Galore / fastp – Read trimming
-- STAR / HISAT2 – Alignment
-- SAMtools – BAM processing
-- GATK HaplotypeCaller – Germline variant calling
-- SnpEff, SnpSift – Variant annotation
+Environment: Linux (Ubuntu / WSL), Conda / Mamba.
 
-### Environment
-- Linux (Ubuntu / WSL)
-- Conda / Mamba
-
-## Pipeline Workflow
-1. Quality control using FastQC
+## Workflow
+1. Quality control (FastQC, MultiQC)
 2. Adapter and quality trimming
-3. Alignment to reference genome
-4. BAM processing
-   - Sorting
-   - Indexing
-   - MarkDuplicates
-   - AddOrReplaceReadGroups
-5. RNA-specific processing using SplitNCigarReads
-6. Germline variant calling using GATK HaplotypeCaller
+3. Alignment to the reference genome
+4. BAM processing: sorting, indexing, MarkDuplicates, AddOrReplaceReadGroups
+5. SplitNCigarReads (RNA-specific handling of spliced reads)
+6. Variant calling with GATK HaplotypeCaller
 7. Variant filtering
-8. Variant annotation using SnpEff
-9. Extraction of ABL1 gene variants
+8. Annotation with SnpEff
+9. ABL1 variant extraction with SnpSift
 
-## Key Command (HaplotypeCaller)
-gatk HaplotypeCaller \
-  -R reference.fasta \
-  -I sample.bam \
-  -O germline.vcf
+## Nextflow Pipeline
+`main.nf` implements the core of this workflow in Nextflow DSL2:
 
-## Output Structure
-results/
-├── fastqc_reports/
-├── trimmed/
-├── alignment/
-├── sorted_bam/
-├── filtered_vcf/
-├── annotated_vcf/
-└── ABL1_mutations_summary.tsv
+STAR (2-pass) → MarkDuplicates → SplitNCigarReads → HaplotypeCaller → VariantFiltration
 
-## ABL1 Gene Analysis
-Variants were extracted from the annotated VCF file using SnpSift. The resulting file contains genomic positions, reference and alternate alleles, gene names, predicted effects, and impact annotations.
+**Requirements:** Nextflow, Conda or Docker, a STAR index, and a reference FASTA with `.fai` and `.dict` files.
 
-## Results and Interpretation
+**Run:**
+```bash
+nextflow run main.nf -profile conda \
+  --reads "data/*_{1,2}.fastq.gz" \
+  --star_index ref/star_index \
+  --fasta ref/genome.fa \
+  --outdir results
+```
 
-### Variant Summary
-A total of 1556 variants were analyzed, with multiple variants mapping to the ABL1 gene region. Several positions show clustered variants, indicating potential variation hotspots or regions with higher sequencing coverage.
+**Status:** QC, trimming, and SnpEff annotation were performed in the manual analysis and are not yet included in the Nextflow script. The Nextflow workflow has not yet been validated on a full dataset.
 
-### Variant Types
-The dataset contains single nucleotide variants (SNVs), including substitutions such as T→A and A→G. These represent inherited genetic variations.
+## Repository Structure
+```
+├── main.nf                  # Nextflow pipeline
+├── nextflow.config          # Conda / Docker profiles
+├── envs/
+│   └── rnaseq_variants.yml  # Conda environment
+└── README.md
+```
 
-### Annotation Status
-Protein-level annotation fields (such as amino acid changes) are largely missing or unassigned. This suggests that many variants may be:
-- Located in non-coding regions
-- Poorly annotated due to database limitations
-- Of low predicted functional impact
+## Results
 
-### Biological Relevance
-ABL1 encodes a tyrosine kinase protein involved in cell growth and differentiation. While somatic mutations in ABL1 are strongly associated with leukemia, germline variants may contribute to baseline genetic variation or predisposition.
+### Variant summary
+1,556 variants were analysed, with multiple variants mapping to the ABL1 gene region. Several positions show clustered variants, which may reflect variation hotspots or regions of higher coverage.
 
-The variants identified in this analysis represent germline variations present in the sample rather than tumor-specific mutations.
+### Variant types
+The variants are single nucleotide variants (SNVs), for example T→A and A→G substitutions, representing inherited variation in the sample.
+
+### Annotation
+Protein-level annotations (amino acid changes) are largely missing or unassigned. This suggests many variants are in non-coding regions, poorly annotated, or of low predicted impact.
+
+### Biological relevance
+ABL1 encodes a tyrosine kinase involved in cell growth and differentiation. Somatic ABL1 alterations are strongly linked to leukaemia, whereas the variants here are germline and reflect baseline genetic variation in the sample, not tumour-specific mutations.
 
 ## Limitations
-- RNA-Seq based variant calling is influenced by gene expression levels and splicing
+- RNA-seq variant calling depends on gene expression levels and splicing
+- Variants in lowly expressed genes may be missed
 - Incomplete functional annotation limits interpretation
-- No filtering against population databases such as gnomAD
-- RNA-based calling may miss variants in lowly expressed genes
+- No filtering against population databases (e.g. gnomAD)
 
 ## Future Improvements
-- Add variant filtering using population databases (gnomAD)
-- Include functional prediction tools such as SIFT and PolyPhen
-- Perform validation using DNA-based sequencing data
-- Extend analysis to multiple samples for population-level insights
+- Filter against gnomAD allele frequencies
+- Add functional prediction (SIFT, PolyPhen)
+- Validate against DNA-based sequencing data
+- Extend to multiple samples
+- Add QC, trimming, and annotation steps to the Nextflow pipeline
 
 ## Conclusion
-This project demonstrates an end-to-end implementation of a germline variant calling pipeline using RNA-Seq data. The analysis identified multiple variants in the ABL1 gene, providing insight into inherited genetic variation. The workflow serves as a foundation for further functional and comparative genomic analysis.
+This project demonstrates an end-to-end germline variant calling workflow from RNA-seq data, identifying variants in ABL1 and providing a foundation for population-level filtering, functional prediction, and multi-sample analysis.
